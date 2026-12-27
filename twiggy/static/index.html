@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Twiggy Genie</title>
+<style>body{margin:0;font:16px/1.5 system-ui;background:#f3f7f2;color:#173a2a;display:grid;grid-template-columns:1fr 280px;height:100vh}
+main{display:flex;flex-direction:column;padding:16px;min-height:0}#log{flex:1;overflow:auto}p{white-space:pre-wrap;max-width:70ch}.me{font-weight:700}details{font-size:13px;overflow-wrap:anywhere}
+aside{background:#173a2a;color:#fff;padding:16px;white-space:pre-line}input,select,button{font:inherit;padding:8px;margin:2px}button{background:#ffc43d}
+@media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:65vh auto;height:auto}}</style>
+<main><h1>Twiggy Genie</h1>
+<form id="auth"><input id="email" type="email" placeholder="Email" required><input id="pw" type="password" placeholder="Password (8+)" required>
+<select id="diet"><option>veg<option>jain<option>eggetarian<option>nonveg</select><input id="al" placeholder="Allergens, comma separated"><input id="city" placeholder="City" required><input id="addr" placeholder="Address"><input id="budget" type="number" value="500" aria-label="Budget">
+<button value="signup">Sign up</button><button value="login">Log in</button></form>
+<div id="log" aria-live="polite"></div>
+<form id="chat" hidden><input id="msg" placeholder="Something spicy under ₹300" required><button>Send</button></form></main>
+<aside id="cart">Cart is empty</aside>
+<script>
+let token;const $=i=>document.getElementById(i);
+function add(tag,text,cls){const e=document.createElement(tag);e.textContent=text;e.className=cls||'';$('log').append(e);e.scrollIntoView();return e}
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});
+$('auth').onsubmit=async e=>{e.preventDefault();
+const r=await post('/api/'+e.submitter.value,{email:$('email').value,password:$('pw').value,profile:{diet:$('diet').value,allergens:$('al').value.split(',').map(s=>s.trim()).filter(Boolean),city:$('city').value,address:$('addr').value,budget:+$('budget').value}});
+const j=await r.json();if(!r.ok)return add('p',j.detail);token=j.token;$('auth').hidden=true;$('chat').hidden=false};
+$('chat').onsubmit=async e=>{e.preventDefault();const message=$('msg').value;$('msg').value='';add('p',message,'me');
+try{const r=await post('/api/chat',{token,message}),rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const parts=buf.split('\n\n');buf=parts.pop();
+for(const s of parts){const d=JSON.parse(s.slice(6));
+if(d.type=='reply')add('p',d.text);
+if(d.type=='tool'){const t=add('details','');t.append(Object.assign(document.createElement('summary'),{textContent:d.name+' '+JSON.stringify(d.args)}),d.result)}
+if(d.type=='cart')$('cart').textContent=d.cart.items.map(i=>`${i.qty} × ${i.name}: ₹${i.price*i.qty}`).concat('Total ₹'+d.cart.total).join('\n')}}
+}catch{add('p','Genie could not finish. Check the server log and send again.')}};
+</script>

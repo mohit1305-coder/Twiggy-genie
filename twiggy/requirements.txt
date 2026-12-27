@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+mcp>=1.12,<2
+openai
+httpx
+pytest
